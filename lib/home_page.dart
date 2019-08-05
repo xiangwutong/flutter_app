@@ -1,9 +1,12 @@
 import 'dart:async';
-import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'second_menu_page.dart';
+import 'son_page.dart';
+import 'login_page.dart';
+
 
 void main(){
   runApp(MyApp());
@@ -13,45 +16,34 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: "Flutter get datas",
-      theme: ThemeData(primarySwatch: Colors.deepPurple),
-      debugShowCheckedModeBanner: false,
       home: HomePage(),
     );
   }
 }
 
 class WineModule  {
-  final String id;
-  final String name;
-  final String pid;
-  final String path;
-  final String token;
-  final String shopId;
-  final String nameEn;
-  final String first;
-  final String sort;
-  final String status;
-//  final List<dynamic> pic;
-  final String description;
-  final String create_time;
-  final String update_time;
+   String id;
+   String name;
+   String pid;
+  List<dynamic> path;
+  List<dynamic> son_list;
+   String shopId;
+   String nameEn;
+   String sort;
+   String status;
+   List<dynamic> pic;
 
   WineModule({
     this.id,
     this.name,
     this.pid,
     this.path,
-    this.token,
+    this.son_list,
     this.shopId,
     this.nameEn,
-    this.first,
     this.sort,
     this.status,
-//    this.pic,
-    this.description,
-    this.create_time,
-    this.update_time,
+    this.pic,
   });
 
   factory WineModule.FromJson(Map<String, dynamic> json) {
@@ -59,18 +51,13 @@ class WineModule  {
       id: json['id'] as String,
       name: json['name'] as String,
       pid: json['pid'] as String,
-      path: json['path'] as String,
-      token: json['token'] as String,
+      path: json['path'] as List<dynamic>,
+      son_list: json['son_list'] as List<dynamic>,
       shopId:json['shop_id'] as String,
       nameEn:json['name_en'] as String,
-      first:json['first'] as String,
       sort:json['sort'] as String,
       status:json['status'] as String,
-//      pic:json['pic'] as List<dynamic>,
-      //new Map<String, dynamic>.from(body)
-      description:json['description'] as String,
-      create_time:json['create_time'] as String,
-      update_time:json['update_time'] as String,
+      pic:json['pic'] as List<dynamic>,
     );
   }
 }
@@ -82,135 +69,264 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  final _formKey = GlobalKey<FormState>();
-  String _user, _password;
-  bool _isObscure = true;
-  bool _isShow = true;
-  String tipText = "";
   var _result = '';
-  var _decodeResult = '';
-  List _oneCatalog;
 
-  //这个map是用来存储目录层级关系的，key为父id，value是这个父id下的所有子节点的id
-  Map<String, List<String>> catalogMap = new Map<String, List<String>>();
-
-  //这个map是用来存储每一个data属性的，key为WineModule中的id，value是WineModule对象
-  Map<String, WineModule> detailMap = new Map<String, WineModule>();
+  //以及菜单的长度
+  List oneCatalogList;
+  int oneLength = 0;
+  String shoplogo;
 
   //请求酒单列表
   Future getWineList() async {
 //    从缓存中获取shopid
     SharedPreferences preferences = await SharedPreferences.getInstance();
     String shopid = preferences.get('shopid');
-    print('shopid:$shopid');
     try {
       print('加载中');
       Response response;
       Dio dio = new Dio();
       FormData formData = new FormData.from({
-//        "shopid": "4",
-        "shopid": "13",
+        "shopid": "4",
+        "format": "1",
+//        "shopid": "13",
 //          "shopid":shopid,
       });
       response = await dio.post(
-        "https://app.930pm.cn/home.php/ThApi/menu",
-//        "https://dev.partyke.cn/home.php/ThApi/menu",
+//        "https://app.930pm.cn/home.php/ThApi/menu",
+        "https://dev.partyke.cn/home.php/ThApi/menu",
         data: formData,
       );
       if (response.statusCode == 200) {
-        print(new Map<String, dynamic>.from(response.data));
-        _decodeWineListJson(response.data);
-        setState(() {
-          Map cMaps = new Map<String, dynamic>.from(catalogMap);
-          _oneCatalog = cMaps["0"];
-          return _oneCatalog;
-        });
+        if(response.data != "" || response.data!=null){
+          print("解析数据成功");
+          _decodeWineListJson(response.data);
+        }else{
+          print("解析数据失败");
+        }
+
+
       } else {
         _result = 'error code : ${response.statusCode}';
       }
-
+      setState(() {});
     } catch (exception) {
       print('exc:$exception');
       _result = '网络异常';
     }
   }
-
+//解析json
   _decodeWineListJson(var body) {
     Map wineMap = new Map<String, dynamic>.from(body);
-    List items = wineMap['data'].map((json) => WineModule.FromJson(json)).toList();
-//item是每一个WineModule，
-    for (var item in items) {
-      if (catalogMap.containsKey(item.pid)) {
-        catalogMap[item.pid].add(item.id);
-      } else {
-        List<String> l = new List();
-        l.add(item.id);
-        catalogMap[item.pid] = l;
-      }
-      detailMap[item.id] = item;
+    oneCatalogList = wineMap['data'].map((json) => WineModule.FromJson(json)).toList();
+    oneLength = oneCatalogList.length;
     }
-    
-    print(catalogMap);
-    print("-------------");
-    print(new Map<String, dynamic>.from(detailMap));
-
+//    删除缓存中的登录状态
+  _removeLoginStatus() async {
+    SharedPreferences preferences = await SharedPreferences.getInstance();
+    preferences.remove('loginStatus');
   }
 
+  void showAlertDialog(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (_) => new Container(
 
+        child:new AlertDialog(
+          backgroundColor:Color.fromARGB(200, 255, 255, 255) ,
+          contentPadding: EdgeInsets.fromLTRB(20.0,30.0,20.0,30.0),
+//            decoration:BoxDecoration(
+//              color:
+//              border: Border.all(color: Color.fromARGB(180, 255, 255, 255), width: 1.0),
+//              borderRadius: BorderRadius.circular(10.0),
+//            ),
+          title: new Container(
 
+          child: new Column(
+            children: <Widget>[
+              new Container(
+                margin: EdgeInsets.fromLTRB(20.0,30.0,20.0,30.0),
+              child:new Image.asset("assets/home/tishi.png"),
+              ),
+              new Text(
+                '确定退出当前账号？',
+                style: new TextStyle(
+                  fontSize: 16.0,
+                ),
+              ),
+              new Container(
+                width:180.0,
+                height: 46.0,
+                margin: EdgeInsets.fromLTRB(20.0,20.0,20.0,20.0),
+                child: new FlatButton(
+                  child:new Text(
+                    "确定",
+                    style: new TextStyle(
+                      fontSize: 16.0,
+                      color: Colors.white,
+                    ),
+                  ),
+                  shape: StadiumBorder(),
+                  color: Colors.red,
+                  onPressed: (){
+                    _removeLoginStatus();
+                    Navigator.of(context).pushNamed(LoginPage.tag);
 
+                  },),
+              ),
+              new Container(
+                  width: 180.0,
+                  height: 46.0,
+//                margin: EdgeInsets.fromLTRB(0.0,30.0,20.0,30.0),
+                child: new FlatButton(
+                  child:new Text(
+                    "取消",
+                    style: new TextStyle(
+                      fontSize: 16.0,
+                      color: Colors.white,
+                    ),
+                  ),
+                  shape: StadiumBorder(),
+                  color: Color.fromARGB(255, 58, 58, 58),
+                  onPressed: (){
+                    Navigator.of(context).pop();
+
+                  },)
+              ),
+            ],
+          ),
+        ),
+        )
+      ),
+    );
+  }
 
   @override
   void initState() {
-    super.initState();
     getWineList();
+    super.initState();
   }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Center(
-        child: new Container(
+      body: new Stack(
+        children: <Widget>[
+          new Container(
             decoration: BoxDecoration(
-            image: DecorationImage(
-              image: AssetImage("assets/home/homebg.jpg"),
-              fit: BoxFit.fill,
+              image: DecorationImage(
+                image: AssetImage("assets/home/homebg.jpg"),
+                fit: BoxFit.fill,
+              ),
+            ),
+            child:new CustomScrollView(
+              slivers: <Widget>[
+                SliverToBoxAdapter(
+                  child: Container(
+                    width:225.0,
+                    height:225.0,
+                    margin: EdgeInsets.fromLTRB(0, 150, 0, 50),
+                    decoration: BoxDecoration(
+                      image: DecorationImage(
+                        image: NetworkImage("https://930bar-test.oss-cn-beijing.aliyuncs.com/Public/Uploads/ShopLogo/5c316bdc8218d.png",),
+                        fit: BoxFit.fitHeight,
+                        alignment: Alignment.bottomCenter,
+                      ),
+                    ),
+                  ),
+                ),
+    // 当列表项高度固定时，使用 SliverFixedExtendList 比 SliverList 具有更高的性能
+                SliverFixedExtentList(
+                  delegate: SliverChildBuilderDelegate((BuildContext, int index){
+                    return new Column(
+                      children: <Widget>[
+                        OneCatalogWidget(oneCatalogList[index]),
+                      ],
+                    );
+                  }, childCount: oneLength),
+                  itemExtent: 80.0
+                )
+              ],
             ),
           ),
-          child:new ListView.builder(
-            itemCount:_oneCatalog.length,
-            itemBuilder: (BuildContext context, int index) {
-            print("---------------+++++++++++++++++");
-            print(_oneCatalog);
-            print(_oneCatalog.length);
-            print(detailMap[_oneCatalog[index]].name);
-            print("----------------------------");
-            return new Text("text $index");
-//            return detailMap(_oneCatalog[index]);
-          },
-        ),
-      ),
+          new Positioned(
+            right: 0.0,
+            top: 155.0,
+            child:new FlatButton(//退出按钮
+              padding: EdgeInsets.fromLTRB(0.0, 0.0, 0.0, 0.0),
+              child:new Image.asset("assets/home/out.png"),
+              onPressed:(){
+                showAlertDialog(context);
+//                _removeLoginStatus();
+//                Navigator.of(context).pushNamed(LoginPage.tag);
+              },
+    )
+
+          )
+        ]
       ),
     );
   }
 }
 
-
 class OneCatalogWidget extends StatelessWidget {
-  final WineModule wineModule;
+  WineModule wineModule;
 
   OneCatalogWidget(this.wineModule);
 
   @override
   Widget build(BuildContext context) {
-    return new ListTile(
-      leading: new Icon(
-        Icons.camera,
-        size: 50,
-        color: Colors.cyan,
+    return  new Container(
+      width: 450.0,
+      decoration: BoxDecoration(
+          border:Border(bottom:BorderSide(width:2,color:Color.fromARGB(255, 148, 126, 101))),
       ),
-      title: new Text(wineModule.name),
+      child:  new Align(
+        alignment: Alignment.center,
+        child:new ListTile(
+          leading: new Icon(
+            Icons.fiber_manual_record,
+            size: 20,
+            color: Color.fromARGB(255, 148, 126, 101),
+          ),
+          title: new Text(
+          wineModule.name,
+            textAlign: TextAlign.left,
+            style: new TextStyle(
+              color: Color.fromARGB(255, 148, 126, 101),
+              fontSize: 30.0,
+              fontFamily: "simsun",
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          trailing:new Text(wineModule.nameEn,
+            textAlign: TextAlign.right,
+            style: new TextStyle(
+              color: Color.fromARGB(255, 148, 126, 101),
+              fontSize: 30.0,
+              fontFamily: "simsun",
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          onTap: () {
+            if(wineModule.son_list == "" || wineModule.son_list == null || wineModule.son_list.length <= 0){
+              Navigator.push(context,new MaterialPageRoute(
+                  builder:(BuildContext context){
+                    return sonPicList(wineModule.pic,);
+                  })
+              );
+
+            }else{
+              Navigator.push(context,new MaterialPageRoute(
+                  builder:(BuildContext context){
+                    return SecondMenu(wineModule.son_list);
+                  })
+              );
+            }
+
+            },
+        ),
+      ),
     );
   }
 }
+
 
