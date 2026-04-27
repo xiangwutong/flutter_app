@@ -22,22 +22,20 @@ class MyApp extends StatelessWidget {
 }
 
 class WineModule  {
-   String id;
-   String name;
-   String pid;
-  List<dynamic> path;
-  List<dynamic> son_list;
-   String shopId;
-   String nameEn;
-   String sort;
-   String status;
-   List<dynamic> pic;
+   String? id;
+   String? name;
+   String? pid;
+  List<dynamic>? son_list;
+   String? shopId;
+   String? nameEn;
+   String? sort;
+   String? status;
+   List<dynamic>? pic;
 
   WineModule({
     this.id,
     this.name,
     this.pid,
-    this.path,
     this.son_list,
     this.shopId,
     this.nameEn,
@@ -48,16 +46,15 @@ class WineModule  {
 
   factory WineModule.FromJson(Map<String, dynamic> json) {
     return WineModule(
-      id: json['id'] as String,
-      name: json['name'] as String,
-      pid: json['pid'] as String,
-      path: json['path'] as List<dynamic>,
-      son_list: json['son_list'] as List<dynamic>,
-      shopId:json['shop_id'] as String,
-      nameEn:json['name_en'] as String,
-      sort:json['sort'] as String,
-      status:json['status'] as String,
-      pic:json['pic'] as List<dynamic>,
+      id: json['id'] as String?,
+      name: json['name'] as String?,
+      pid: json['pid'] as String?,
+      son_list: json['son_list'] as List<dynamic>?,
+      shopId:json['shop_id'] as String?,
+      nameEn:json['name_en'] as String?,
+      sort:json['sort'] as String?,
+      status:json['status'] as String?,
+      pic:json['pic'] as List<dynamic>?,
     );
   }
 }
@@ -72,39 +69,34 @@ class _HomePageState extends State<HomePage> {
   var _result = '';
 
   //以及菜单的长度
-  List oneCatalogList;
+  List<dynamic>? oneCatalogList;
   int oneLength = 0;
-  String shoplogo;
+  String? logo;
 
   //请求酒单列表
   Future getWineList() async {
 //    从缓存中获取shopid
     SharedPreferences preferences = await SharedPreferences.getInstance();
-    String shopid = preferences.get('shopid');
+    String? shopid = preferences.getString('shopid');
+    String? shoplogo = preferences.getString('shoplogo');
+    logo = shoplogo;
     try {
       print('加载中');
       Response response;
       Dio dio = new Dio();
-      FormData formData = new FormData.from({
-        "shopid": "4",
-        "format": "1",
+      FormData formData = new FormData.fromMap({
 //        "shopid": "13",
-//          "shopid":shopid,
+        "format": "1",
+          "shopid":shopid,
       });
       response = await dio.post(
-//        "https://app.930pm.cn/home.php/ThApi/menu",
-        "https://dev.partyke.cn/home.php/ThApi/menu",
+        // "https://dev.partyke.cn/home.php/ThApi/menu",
+       "https://app.930pm.cn/home.php/ThApi/menu",
         data: formData,
       );
       if (response.statusCode == 200) {
-        if(response.data != "" || response.data!=null){
-          print("解析数据成功");
+        print(response.data);
           _decodeWineListJson(response.data);
-        }else{
-          print("解析数据失败");
-        }
-
-
       } else {
         _result = 'error code : ${response.statusCode}';
       }
@@ -117,15 +109,17 @@ class _HomePageState extends State<HomePage> {
 //解析json
   _decodeWineListJson(var body) {
     Map wineMap = new Map<String, dynamic>.from(body);
-    oneCatalogList = wineMap['data'].map((json) => WineModule.FromJson(json)).toList();
-    oneLength = oneCatalogList.length;
+    oneCatalogList = wineMap['data']?.map((json) => WineModule.FromJson(json))?.toList();
+    oneLength = oneCatalogList?.length ?? 0;
     }
 //    删除缓存中的登录状态
   _removeLoginStatus() async {
     SharedPreferences preferences = await SharedPreferences.getInstance();
     preferences.remove('loginStatus');
   }
-
+    Image buildImage(BuildContext){
+        return new Image.network(logo!);
+    }
   void showAlertDialog(BuildContext context) {
     showDialog(
       context: context,
@@ -157,7 +151,16 @@ class _HomePageState extends State<HomePage> {
                 width:180.0,
                 height: 46.0,
                 margin: EdgeInsets.fromLTRB(20.0,20.0,20.0,20.0),
-                child: new FlatButton(
+                child: new TextButton(
+                  style: TextButton.styleFrom(
+                    shape: StadiumBorder(),
+                    backgroundColor: Colors.red,
+                  ),
+                  onPressed: (){
+                    _removeLoginStatus();
+                    Navigator.of(context).pushNamed(LoginPage.tag);
+
+                  },
                   child:new Text(
                     "确定",
                     style: new TextStyle(
@@ -165,19 +168,21 @@ class _HomePageState extends State<HomePage> {
                       color: Colors.white,
                     ),
                   ),
-                  shape: StadiumBorder(),
-                  color: Colors.red,
-                  onPressed: (){
-                    _removeLoginStatus();
-                    Navigator.of(context).pushNamed(LoginPage.tag);
-
-                  },),
+                ),
               ),
               new Container(
                   width: 180.0,
                   height: 46.0,
 //                margin: EdgeInsets.fromLTRB(0.0,30.0,20.0,30.0),
-                child: new FlatButton(
+                child: new TextButton(
+                  style: TextButton.styleFrom(
+                    shape: StadiumBorder(),
+                    backgroundColor: Color.fromARGB(255, 58, 58, 58),
+                  ),
+                  onPressed: (){
+                    Navigator.of(context).pop();
+
+                  },
                   child:new Text(
                     "取消",
                     style: new TextStyle(
@@ -185,12 +190,7 @@ class _HomePageState extends State<HomePage> {
                       color: Colors.white,
                     ),
                   ),
-                  shape: StadiumBorder(),
-                  color: Color.fromARGB(255, 58, 58, 58),
-                  onPressed: (){
-                    Navigator.of(context).pop();
-
-                  },)
+                )
               ),
             ],
           ),
@@ -224,13 +224,17 @@ class _HomePageState extends State<HomePage> {
                     width:225.0,
                     height:225.0,
                     margin: EdgeInsets.fromLTRB(0, 150, 0, 50),
-                    decoration: BoxDecoration(
-                      image: DecorationImage(
-                        image: NetworkImage("https://930bar-test.oss-cn-beijing.aliyuncs.com/Public/Uploads/ShopLogo/5c316bdc8218d.png",),
-                        fit: BoxFit.fitHeight,
-                        alignment: Alignment.bottomCenter,
-                      ),
-                    ),
+                      child:
+                      logo != null ? Image.network(logo!) : Container()
+//                      buildImage(context),
+//                      child: Image.network("https://930bar.oss-cn-beijing.aliyuncs.com/Public/Uploads/ShopLogo/2016-09-28/57eaa4b9a44d1.jpg"),
+//                    decoration: BoxDecoration(
+//                      image: DecorationImage(
+//                        image: NetworkImage("$shoplogo"),
+//                        fit: BoxFit.fitHeight,
+//                        alignment: Alignment.bottomCenter,
+//                      ),
+//                    ),
                   ),
                 ),
     // 当列表项高度固定时，使用 SliverFixedExtendList 比 SliverList 具有更高的性能
@@ -238,7 +242,7 @@ class _HomePageState extends State<HomePage> {
                   delegate: SliverChildBuilderDelegate((BuildContext, int index){
                     return new Column(
                       children: <Widget>[
-                        OneCatalogWidget(oneCatalogList[index]),
+                        OneCatalogWidget(oneCatalogList![index]),
                       ],
                     );
                   }, childCount: oneLength),
@@ -250,15 +254,17 @@ class _HomePageState extends State<HomePage> {
           new Positioned(
             right: 0.0,
             top: 155.0,
-            child:new FlatButton(//退出按钮
-              padding: EdgeInsets.fromLTRB(0.0, 0.0, 0.0, 0.0),
-              child:new Image.asset("assets/home/out.png"),
+            child:new TextButton(//退出按钮
+              style: TextButton.styleFrom(
+                padding: EdgeInsets.fromLTRB(0.0, 0.0, 0.0, 0.0),
+              ),
               onPressed:(){
                 showAlertDialog(context);
 //                _removeLoginStatus();
 //                Navigator.of(context).pushNamed(LoginPage.tag);
               },
-    )
+              child:new Image.asset("assets/home/out.png"),
+            )
 
           )
         ]
@@ -268,7 +274,7 @@ class _HomePageState extends State<HomePage> {
 }
 
 class OneCatalogWidget extends StatelessWidget {
-  WineModule wineModule;
+  final WineModule wineModule;
 
   OneCatalogWidget(this.wineModule);
 
@@ -288,7 +294,7 @@ class OneCatalogWidget extends StatelessWidget {
             color: Color.fromARGB(255, 148, 126, 101),
           ),
           title: new Text(
-          wineModule.name,
+          wineModule.name ?? '',
             textAlign: TextAlign.left,
             style: new TextStyle(
               color: Color.fromARGB(255, 148, 126, 101),
@@ -297,7 +303,7 @@ class OneCatalogWidget extends StatelessWidget {
               fontWeight: FontWeight.w600,
             ),
           ),
-          trailing:new Text(wineModule.nameEn,
+          trailing:new Text(wineModule.nameEn ?? '',
             textAlign: TextAlign.right,
             style: new TextStyle(
               color: Color.fromARGB(255, 148, 126, 101),
@@ -307,7 +313,7 @@ class OneCatalogWidget extends StatelessWidget {
             ),
           ),
           onTap: () {
-            if(wineModule.son_list == "" || wineModule.son_list == null || wineModule.son_list.length <= 0){
+            if(wineModule.son_list == null || wineModule.son_list!.length <= 0){
               Navigator.push(context,new MaterialPageRoute(
                   builder:(BuildContext context){
                     return sonPicList(wineModule.pic,);
